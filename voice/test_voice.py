@@ -8,7 +8,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(engine.chunks("سلام! خوبم."),["سلام!","خوبم."])
         self.assertTrue(all(len(x)<=120 for x in engine.chunks("سلام "*200)))
     def test_validation(self):
-        for req in [{"text":""},{"text":"hello","model":"x"},{"text":"سلام","model":"studio"},{"text":"سلام","speed":2}]:
+        for req in [{"text":""},{"text":"hello","model":"x"},{"text":"سلام","model":"studio","voice":"reference"},{"text":"سلام","speed":2}]:
             with self.assertRaises(ValueError):voice.generate(req)
     def test_save(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(voice,"generate",return_value=b"wave"):
@@ -17,4 +17,28 @@ class Tests(unittest.TestCase):
             with self.assertRaises(FileExistsError):voice.save({},p)
     def test_catalog(self):
         self.assertEqual(voice.catalog()["fast"]["voices"],["mana","parisa","maya"])
+    def test_studio_builtin_and_consent(self):
+        self.assertFalse(voice.catalog()["studio"]["reference_required"])
+        self.assertIn("default", voice.catalog()["studio"]["voices"])
+        for request in ({"reference":"private.wav"}, {"consent":True}, {"voice":"reference"}):
+            with self.assertRaises(ValueError):
+                voice.generate(dict(model="studio",text="سلام",**request))
+
+    def test_studio_reference_isolation(self):
+        # Even failed custom requests must not carry a voice into the next call.
+        runtime=engine.Studio.__new__(engine.Studio)
+        runtime.builtin=object()
+        runtime.model=mock.Mock()
+        seen=[]
+        def record(text, **kw):
+            seen.append((runtime.model.conds,kw["audio_prompt_path"]))
+            runtime.model.conds=object()
+            raise RuntimeError("interrupted")
+        runtime.model.generate.side_effect=record
+        for ref in ("synthetic.wav",None):
+            with self.assertRaisesRegex(RuntimeError,"interrupted"):
+                runtime.synth("سلام",ref,1,0,.5)
+            self.assertIs(runtime.model.conds,runtime.builtin)
+        self.assertEqual(seen,[(runtime.builtin,"synthetic.wav"),(runtime.builtin,None)])
+
 if __name__=="__main__":unittest.main()

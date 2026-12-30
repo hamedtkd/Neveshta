@@ -90,6 +90,7 @@ func main() {
 			capture(w, r)
 			return
 		}
+		if r.Method == "POST" && r.URL.Path == path+"voice/status" && r.Header.Get("Origin") == "http://"+host && r.Header.Get("X-Transcript") == "voice" {voiceStatus(w,r);return}
 		if r.Method == "POST" && r.URL.Path == path+"voice/setup" && r.Header.Get("Origin") == "http://"+host && r.Header.Get("X-Transcript") == "voice" {voiceSetup(w,r);return}
 		if r.Method == "POST" && r.URL.Path == path+"voice" && r.Header.Get("Origin") == "http://"+host && r.Header.Get("X-Transcript") == "voice" {
 			voiceHandler(w,r); return

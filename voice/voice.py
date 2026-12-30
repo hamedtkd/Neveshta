@@ -6,9 +6,26 @@ import engine
 MAX_TEXT=10000
 LOCK=threading.Lock()
 ENGINES={}
+def studio_ready():
+    # Probe the local cache only. Do not initialize PyTorch just to open the dialog.
+    try:
+        from huggingface_hub import try_to_load_from_cache
+        from importlib.util import find_spec
+        if not all(find_spec(name) for name in ("chatterbox", "torch", "perth", "pkg_resources")):
+            return False
+        for name in ("conds.pt", "ve.pt", "s3gen.pt", "grapheme_mtl_merged_expanded_v1.json", "t3_mtl23ls_v2.safetensors"):
+            if not isinstance(try_to_load_from_cache("ResembleAI/chatterbox",name),str):
+                return False
+        pkuseg=pathlib.Path(os.environ.get("PKUSEG_HOME",pathlib.Path.home()/".pkuseg"))/"spacy_ontonotes"
+        if not all((pkuseg/name).is_file() for name in ("weights.npz","features.msgpack")):
+            return False
+        return isinstance(try_to_load_from_cache(engine.STUDIO_REPO,"t3_fa_expressive.safetensors",revision=engine.STUDIO_REV),str)
+    except (ImportError, OSError, ValueError):
+        return False
+
 def catalog():
     return {"fast":{"voices":list(engine.VOICES),"ready":all((engine.ROOT/p).is_file() for p in engine.ASSETS),"device":"cpu"},
-            "studio":{"voices":["reference"],"device":"cpu/cuda","reference_required":True}}
+            "studio":{"voices":["default","reference"],"ready":studio_ready(),"device":"cpu/cuda","reference_required":False}}
 
 def generate(req):
     text=req.get("text")
@@ -18,14 +35,16 @@ def generate(req):
     if not (.7<=speed<=1.3 and -.3<=pitch<=.3 and .35<=emotion<=.7):raise ValueError("Parameter out of range")
     if model not in ("fast","studio"):raise ValueError("Unknown model")
     reference=req.get("reference")
-    if model=="studio":
-        if req.get("consent") is not True or not reference:raise ValueError("Studio requires a reference WAV and explicit consent from speaker")
+    if model=="studio" and reference is None and (req.get("consent") or voice=="reference"):
+        raise ValueError("Select an authorized reference WAV or use the default voice")
+    if model=="studio" and reference is not None:
+        if req.get("consent") is not True or not reference:raise ValueError("A custom voice requires a reference WAV and explicit consent from speaker")
         reference=pathlib.Path(reference).resolve(strict=True)
         if reference.suffix.lower()!=".wav" or reference.stat().st_size>10_000_000:raise ValueError("Reference must be a WAV under 10 MB")
         with wave.open(str(reference)) as src:
             duration=src.getnframes()/src.getframerate()
             if not 3<=duration<=20:raise ValueError("Reference must be 3–20 seconds")
-    elif voice not in engine.VOICES:raise ValueError("Unknown fast voice")
+    elif model=="fast" and voice not in engine.VOICES:raise ValueError("Unknown fast voice")
     device=req.get("device","auto")
     if device not in ("auto","cpu","cuda"):raise ValueError("Invalid device")
     import numpy as np
@@ -38,7 +57,7 @@ def generate(req):
         runtime=ENGINES[key]
         parts=[]
         for chunk in engine.chunks(text):
-            segment=runtime.synth(chunk,str(reference) if model=="studio" else voice,speed,pitch,emotion)
+            segment=runtime.synth(chunk,(str(reference) if reference else None) if model=="studio" else voice,speed,pitch,emotion)
             if not segment.size or not np.isfinite(segment).all():raise RuntimeError("Invalid model audio")
             parts.extend([segment,np.zeros(2400,dtype=np.float32)])
         if not parts:raise ValueError("No readable speech")
@@ -101,7 +120,7 @@ def mcp():
             if ident is None:continue
             if method=="initialize":result={"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"neveshta-voice","version":"0.1.0"}}
             elif method=="ping":result={}
-            elif method=="tools/list":result={"tools":[{"name":"list_models","description":"List local speech models","inputSchema":{"type":"object"}},{"name":"generate_speech","description":"Generate a local WAV or MP3 file; studio requires authorized voice reference","inputSchema":SCHEMA},{"name":"transcribe_audio","description":"Transcribe a local PCM WAV in Persian","inputSchema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}]}
+            elif method=="tools/list":result={"tools":[{"name":"list_models","description":"List local speech models","inputSchema":{"type":"object"}},{"name":"generate_speech","description":"Generate a local WAV or MP3 file; Studio uses its built-in voice by default. A custom WAV requires consent","inputSchema":SCHEMA},{"name":"transcribe_audio","description":"Transcribe a local PCM WAV in Persian","inputSchema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}]}
             elif method=="tools/call":
                 args=params.get("arguments",{})
                 try:

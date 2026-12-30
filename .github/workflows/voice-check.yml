@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_preview:
-        description: Publish Preview 2 after local installer qualification
+        description: Publish Preview 3 after local installer qualification
         required: true
         default: false
         type: boolean
@@ -81,6 +81,8 @@ jobs:
         run: |
           python -m pip install -r voice/requirements-studio.txt
           python voice/voice.py install studio
+          python voice/voice.py tts --model studio --device cpu --text "سلام، روز خوبی داشته باشید." --output studio-default.wav
+          python -c "import wave; w=wave.open('studio-default.wav'); assert w.getnframes()>2400 and w.getframerate()==24000"
           python voice/voice.py tts --model studio --device cpu --reference candidate/reference.wav --consent --text "سلام، این یک آزمایش صدای فارسی است." --output studio-smoke.wav
           python -c "import wave; w=wave.open('studio-smoke.wav'); assert w.getnframes()>2400 and w.getframerate()==24000"
       - uses: actions/upload-artifact@v4
@@ -106,5 +108,5 @@ jobs:
           if (!$setup) {throw "Missing installer"}
           $checksum = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$checksum  $($setup.Name)" | Set-Content -Encoding ascii SHA256SUMS.txt
-          gh release create v3.1.0-preview.2 "$($setup.FullName)" SHA256SUMS.txt --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease --title "Neveshta Voice 3.1.0 Preview 2" --notes "Unofficial Windows x64 fork. Adds bounded ADTS AAC transcription, fixes repeated localhost archive prompts, and fixes global dictation corrupting text in Windows 11 Notepad. Verify SHA256SUMS.txt before installing the unsigned EXE. Install Python 3.11 x64 and run the Fast or Studio setup as described in Voice.md for speech synthesis. GPU compatibility, cross-app hotkeys and listening quality depend on your setup. The AAC window selector applies to raw ADTS streams only."
+          gh release create v3.1.0-preview.3 "$($setup.FullName)" SHA256SUMS.txt --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease --title "Neveshta Voice 3.1.0 Preview 3" --notes "Unofficial Windows x64 fork. Studio now defaults to the built-in voice without a personal recording. Select a custom WAV only with consent. The desktop checks installed files and offers CPU or CUDA. Studio can be slow and a low-memory GPU may underperform CPU. Verify SHA256SUMS.txt before installing the unsigned EXE. Install Python 3.11 x64 and run the Fast or Studio setup as described in Voice.md for speech synthesis. GPU compatibility, cross-app hotkeys and listening quality depend on your setup. The AAC window selector applies to raw ADTS streams only."
           if ($LASTEXITCODE) {throw "Release failed"}

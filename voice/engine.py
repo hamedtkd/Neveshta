@@ -134,6 +134,15 @@ class Studio:
         path=hf_hub_download(STUDIO_REPO,"t3_fa_expressive.safetensors",revision=STUDIO_REV,local_files_only=True)
         self.model.t3.load_state_dict(load_file(path,device="cpu"),strict=True)
         self.model.t3.eval()
+        self.builtin = self.model.conds
     def synth(self,text,reference,speed,pitch,emotion):
         if speed!=1 or pitch!=0:raise ValueError("Studio supports emotion, not speed or pitch adjustment")
-        return self.model.generate(text,language_id=None,audio_prompt_path=reference,exaggeration=emotion,cfg_weight=.5,temperature=.6,repetition_penalty=1.6).detach().cpu().numpy().reshape(-1)
+        if reference is None and self.builtin is None:
+            raise RuntimeError("Missing Chatterbox default voice (conds.pt). Run Studio setup.")
+        # Chatterbox replaces its conditioning when given a WAV. Never let a
+        # subsequent request in the same MCP process inherit a custom voice.
+        self.model.conds = self.builtin
+        try:
+            return self.model.generate(text,language_id=None,audio_prompt_path=reference,exaggeration=emotion,cfg_weight=.5,temperature=.6,repetition_penalty=1.6).detach().cpu().numpy().reshape(-1)
+        finally:
+            self.model.conds = self.builtin

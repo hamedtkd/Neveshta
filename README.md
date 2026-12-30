@@ -2,6 +2,8 @@
 
 This unofficial fork adds local TTS; see [Voice setup and agent usage](Voice.md). The upstream installer link below is unchanged and **does not contain these extensions**. Find the experimental Windows builds in [fork releases](https://github.com/hamedtkd/Neveshta/releases).
 
+برای تولید گفتار با صدای عادی، در «تبدیل متن به صدا» موتور استودیویی را انتخاب کنید. فایل WAV و اجازهٔ صاحب صدا فقط برای صدای دلخواه لازم‌اند.
+
 برای تبدیل ضبط‌های طولانی تلگرام، «آپلود فایل» را باز کنید و مدت هر بخش AAC را انتخاب کنید. فایل اصلی تغییر نمی‌کند و متن بخش‌ها پشت سر هم ذخیره می‌شود. این قابلیت برای فایل‌های AAC با ساختار ADTS است.
 
 <div align="center">

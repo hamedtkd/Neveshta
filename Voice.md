@@ -8,7 +8,7 @@ Install Python 3.11 x64 first. The desktop speech dialog includes an explicit mo
 .\voice\setup.ps1 fast
 .\voice\setup.ps1 studio
 ```
-Each engine uses its own virtual environment under LOCALAPPDATA\NeveshtaVoice. Initial setup requires internet; synthesis is local. Fast uses Tiny-Ava V2 with Persian G2P and English lexicon, lightweight CPU inference. Studio uses Persian Expressive Chatterbox, preferably CUDA; CPU may be slow. Studio needs a 3–20 second WAV owned or explicitly authorized by its speaker. No celebrity voice presets are included. Disclose synthetic speech as appropriate. For GPU acceleration see "GPU (Studio only)" below.
+Each engine uses its own virtual environment under LOCALAPPDATA\NeveshtaVoice. Initial setup requires internet; synthesis is local. Fast uses Tiny-Ava V2 with Persian G2P and English lexicon, lightweight CPU inference. Studio uses Persian Expressive Chatterbox. Start with CPU on low-VRAM machines and compare CUDA on your own hardware. CPU may be slow. Studio defaults to the built-in Chatterbox voice (conds.pt). Custom voices require a 3–20 second WAV owned or explicitly authorized by its speaker. No celebrity voice presets are included. Disclose synthetic speech as appropriate. For GPU acceleration see "GPU (Studio only)" below.
 
 ## Global dictation
 Enable the checkbox in the running desktop window; minimize it, focus an editable field in another program and press Ctrl+Shift+Space to start (microphone only), then press it again to stop. Text is entered only if the original foreground window is still active; otherwise copy the transcript manually. Do not use in password fields. No clipboard access or automatic submission. Text is typed one character at a time, about 25 characters per second, so that Windows 11 Notepad keeps it intact; do not type while it runs. If focus moves while typing, typing stops and the text already typed stays. The checkbox is off again after every restart.
@@ -18,6 +18,7 @@ Enable the checkbox in the running desktop window; minimize it, focus an editabl
 $python="$env:LOCALAPPDATA\NeveshtaVoice\fast\Scripts\python.exe"
 & $python .\voice\voice.py tts --text "سلام، خوش آمدید." --output speech.wav
 $studio="$env:LOCALAPPDATA\NeveshtaVoice\studio\Scripts\python.exe"
+& $studio .\voice\voice.py tts --model studio --device cpu --text "سلام، روز خوبی داشته باشید." --output default.wav
 & $studio .\voice\voice.py tts --model studio --text-file narration.txt --reference my-voice.wav --consent --emotion 0.55 --output narration.wav
 ```
 Use the fast environment with `voice.py transcribe --input recording.wav` for TinyASR transcription.
@@ -76,3 +77,8 @@ Register the MCP server (replace the paths with your own):
 claude mcp add --scope user neveshta-fast -- "$env:LOCALAPPDATA\NeveshtaVoice\fast\Scripts\python.exe" "$env:LOCALAPPDATA\Programs\NeveshtaVoice\voice\voice.py" mcp
 codex mcp add neveshta-fast -- "$env:LOCALAPPDATA\NeveshtaVoice\fast\Scripts\python.exe" "$env:LOCALAPPDATA\Programs\NeveshtaVoice\voice\voice.py" mcp
 ```
+
+### Studio voice selection
+در پنجرهٔ تبدیل متن به صدا، موتور استودیویی و «صدای عادی» را انتخاب کنید. صدای داخلی به فایل شخصی نیاز ندارد. برای صدای دلخواه، فقط فایل مجاز انتخاب کنید و رضایت را تأیید کنید. با تغییر فایل، تأیید قبلی پاک می‌شود. در سیستم‌هایی با حافظهٔ گرافیکی کم ابتدا CPU را امتحان کنید.
+
+For Studio CLI or MCP, omit both reference and consent for the built-in voice. The desktop queries each environment separately. The models command checks files and dependencies visible from the current environment. Run real synthesis to confirm readiness. When switching between voices in a persistent session, custom conditioning is cleared after each synthesis call.
