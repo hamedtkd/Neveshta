@@ -24,6 +24,14 @@ class Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 voice.generate(dict(model="studio",text="سلام",**request))
 
+    def test_preset_rejects_personal_wav(self):
+        for preset in voice.PERSIAN_PRESETS:
+            with self.assertRaises(ValueError):
+                with voice.speaker_for("studio",preset,"private.wav"):
+                    self.fail("A preset must not open a personal file")
+        with voice.speaker_for("studio","default",None) as speaker:
+            self.assertIsNone(speaker)
+
     def test_studio_reference_isolation(self):
         # Even failed custom requests must not carry a voice into the next call.
         runtime=engine.Studio.__new__(engine.Studio)

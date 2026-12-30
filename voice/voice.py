@@ -23,9 +23,37 @@ def studio_ready():
     except (ImportError, OSError, ValueError):
         return False
 
+PERSIAN_PRESETS={"persian-mana":"mana","persian-parisa":"parisa"}
+
+def fast_python():
+    return engine.ROOT.parent/"fast"/"Scripts"/"python.exe"
+
+@contextlib.contextmanager
+def speaker_for(model, voice, reference):
+    if model=="fast":
+        yield voice
+    elif voice in PERSIAN_PRESETS:
+        if reference is not None:
+            raise ValueError("Choose either a synthetic preset or a custom WAV")
+        if not fast_python().is_file():
+            raise ValueError("Install Fast to use Persian synthetic presets")
+        # Only a fixed synthetic phrase is used. Never read a previous recording.
+        with tempfile.TemporaryDirectory(prefix="neveshta-preset-") as tmp:
+            path=pathlib.Path(tmp)/"prompt.wav"
+            cmd=[str(fast_python()),str(pathlib.Path(__file__).resolve()),"tts","--model","fast",
+                 "--voice",PERSIAN_PRESETS[voice],"--output",str(path),
+                 "--text","سلام، امروز حالت چطوره؟ من که آماده‌ام با هم بریم قدم بزنیم."]
+            subprocess.run(cmd,check=True,timeout=120,capture_output=True)
+            with wave.open(str(path)) as src:
+                if not 3<=src.getnframes()/src.getframerate()<=20:
+                    raise RuntimeError("Unexpected synthetic voice duration")
+            yield str(path)
+    else:
+        yield str(reference) if reference else None
+
 def catalog():
     return {"fast":{"voices":list(engine.VOICES),"ready":all((engine.ROOT/p).is_file() for p in engine.ASSETS),"device":"cpu"},
-            "studio":{"voices":["default","reference"],"ready":studio_ready(),"device":"cpu/cuda","reference_required":False}}
+            "studio":{"voices":["default",*PERSIAN_PRESETS,"reference"],"ready":studio_ready(),"device":"cpu/cuda","reference_required":False}}
 
 def generate(req):
     text=req.get("text")
@@ -49,7 +77,7 @@ def generate(req):
     if device not in ("auto","cpu","cuda"):raise ValueError("Invalid device")
     import numpy as np
     # Serial inference avoids concurrent GPU/CPU allocations.
-    with LOCK,contextlib.redirect_stdout(sys.stderr):
+    with LOCK,contextlib.redirect_stdout(sys.stderr),speaker_for(model,voice,reference) as speaker:
         key=(model,device if model=="studio" else "cpu")
         if key not in ENGINES:
             ENGINES.clear()
@@ -57,7 +85,7 @@ def generate(req):
         runtime=ENGINES[key]
         parts=[]
         for chunk in engine.chunks(text):
-            segment=runtime.synth(chunk,(str(reference) if reference else None) if model=="studio" else voice,speed,pitch,emotion)
+            segment=runtime.synth(chunk,speaker,speed,pitch,emotion)
             if not segment.size or not np.isfinite(segment).all():raise RuntimeError("Invalid model audio")
             parts.extend([segment,np.zeros(2400,dtype=np.float32)])
         if not parts:raise ValueError("No readable speech")
@@ -120,7 +148,7 @@ def mcp():
             if ident is None:continue
             if method=="initialize":result={"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"neveshta-voice","version":"0.1.0"}}
             elif method=="ping":result={}
-            elif method=="tools/list":result={"tools":[{"name":"list_models","description":"List local speech models","inputSchema":{"type":"object"}},{"name":"generate_speech","description":"Generate a local WAV or MP3 file; Studio uses its built-in voice by default. A custom WAV requires consent","inputSchema":SCHEMA},{"name":"transcribe_audio","description":"Transcribe a local PCM WAV in Persian","inputSchema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}]}
+            elif method=="tools/list":result={"tools":[{"name":"list_models","description":"List local speech models","inputSchema":{"type":"object"}},{"name":"generate_speech","description":"Generate a local WAV or MP3 file; Studio defaults to the built-in voice. The persian-mana and persian-parisa voices use Fast synthetic prompts. A custom WAV requires consent","inputSchema":SCHEMA},{"name":"transcribe_audio","description":"Transcribe a local PCM WAV in Persian","inputSchema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}]}
             elif method=="tools/call":
                 args=params.get("arguments",{})
                 try:

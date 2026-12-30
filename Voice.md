@@ -82,3 +82,5 @@ codex mcp add neveshta-fast -- "$env:LOCALAPPDATA\NeveshtaVoice\fast\Scripts\pyt
 در پنجرهٔ تبدیل متن به صدا، موتور استودیویی و «صدای عادی» را انتخاب کنید. صدای داخلی به فایل شخصی نیاز ندارد. برای صدای دلخواه، فقط فایل مجاز انتخاب کنید و رضایت را تأیید کنید. با تغییر فایل، تأیید قبلی پاک می‌شود. در سیستم‌هایی با حافظهٔ گرافیکی کم ابتدا CPU را امتحان کنید.
 
 For Studio CLI or MCP, omit both reference and consent for the built-in voice. The desktop queries each environment separately. The models command checks files and dependencies visible from the current environment. Run real synthesis to confirm readiness. When switching between voices in a persistent session, custom conditioning is cleared after each synthesis call.
+
+When Fast and Studio are both installed on Windows, the Studio voice selector also offers two Persian synthetic presets. Use `--model studio --voice persian-mana` or `--model studio --voice persian-parisa`. They generate a fixed phrase with Fast in a temporary directory, then use it to condition Studio. No user audio or personal WAV is needed. The default voice still works with Studio alone.

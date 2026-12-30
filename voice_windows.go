@@ -111,5 +111,6 @@ func voiceStatus(w http.ResponseWriter, r *http.Request) {
  data,err:=cmd.Output()
  var catalog map[string]struct{Ready bool `json:"ready"`}
  if err!=nil || json.Unmarshal(data,&catalog)!=nil {http.Error(w,"Model check failed",503);return}
- json.NewEncoder(w).Encode(catalog[req.Model])
+ _,fastErr:=os.Stat(filepath.Join(os.Getenv("LOCALAPPDATA"),"NeveshtaVoice","fast","Scripts","python.exe"))
+ json.NewEncoder(w).Encode(map[string]bool{"ready":catalog[req.Model].Ready,"presets":fastErr==nil && catalog["fast"].Ready})
 }

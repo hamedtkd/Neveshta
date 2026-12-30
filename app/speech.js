@@ -20,8 +20,13 @@
     try {
       const r=await fetch("voice/status",{method:"POST",headers:{"X-Transcript":"voice","Content-Type":"application/json"},body:JSON.stringify({model:model.value})});
       if(!r.ok)throw Error();
-      const {ready}=await r.json();
+      const {ready,presets}=await r.json();
       if(id!==checkId)return;
+      if(model.value==="studio"){
+        for(const option of el("studioVoice").options){
+          if(option.value.startsWith("persian-"))option.disabled=!presets;
+        }
+      }
       setup.hidden=ready;
       info.textContent=ready ? "فایل‌های مدل نصب شده‌اند · پردازش روی همین رایانه" : "برای نصب اولیه به اینترنت و پایتون ۳٫۱۱ نیاز دارید.";
     } catch {
