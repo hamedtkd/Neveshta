@@ -58,6 +58,8 @@ jobs:
           python voice/voice.py tts --text "سلام، امروز هوای تهران بسیار دلپذیر است. برای یک آزمایش صوتی آماده هستیم و می‌خواهیم جمله‌های فارسی را با صدای طبیعی بخوانیم." --output reference.wav
           python -c "import wave; w=wave.open('reference.wav'); assert 3<=w.getnframes()/w.getframerate()<=20"
           python voice/voice.py tts --text "سلام، امروز هوا خوب است." --output fast-smoke.mp3
+      - name: Make fixed synthetic comparison prompts
+        run: python tests/studio_listen.py prompts
       - name: Check Persian narration (fast)
         run: python tests/narration_smoke.py fast
       - uses: actions/upload-artifact@v4
@@ -72,6 +74,8 @@ jobs:
             fast-smoke.wav
             fast-smoke.mp3
             reference.wav
+            mana.wav
+            parisa.wav
 
   studio:
     needs: contracts
@@ -104,6 +108,38 @@ jobs:
         with:
           name: studio-smoke
           path: studio-smoke.wav
+  listening:
+    needs: contracts
+    if: github.event_name == 'pull_request' && github.head_ref == 'experiment/studio-listening'
+    runs-on: windows-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-preview
+          path: candidate
+      - name: Studio controlled listening set
+        run: |
+          python -m pip install -r voice/requirements-studio.txt
+          if ($LASTEXITCODE) {throw "Dependencies failed"}
+          python voice/voice.py install studio
+          if ($LASTEXITCODE) {throw "Model setup failed"}
+          python -u tests/studio_listen.py render
+      - name: Check transcript against the shared Persian passage
+        run: |
+          ./restore-assets.ps1
+          python -m pip install "wasmtime>=25,<40" scipy
+          python tests/studio_listen.py verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-listening
+          path: listening/
+          if-no-files-found: error
   release:
     needs: [contracts, studio]
     if: github.event_name == 'workflow_dispatch' && inputs.publish_preview && github.ref == 'refs/heads/main' && github.repository == 'hamedtkd/Neveshta'
